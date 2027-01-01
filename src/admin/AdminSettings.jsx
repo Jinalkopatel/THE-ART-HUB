@@ -1,5 +1,6 @@
 
 import React, { useState } from "react";
+import { useFormik } from "formik";
 
 import {
   Store,
@@ -21,6 +22,7 @@ import {
 } from "lucide-react";
 
 import AdminSidebar from "./AdminSidebar";
+import { adminSettingsValidationSchema } from "../validation/validationSchemas";
 
 // DEFAULT SETTINGS
 const defaultSettings = {
@@ -138,8 +140,11 @@ const inputStyle =
 // REUSABLE INPUT COMPONENT
 const Field = ({
   label,
+  name,
   value,
   onChange,
+  onBlur,
+  error,
   type = "text",
   placeholder
 }) => (
@@ -149,12 +154,20 @@ const Field = ({
     </label>
 
     <input
+      name={name}
       type={type}
       value={value}
       placeholder={placeholder}
       onChange={onChange}
-      className={inputStyle}
+      onBlur={onBlur}
+      className={`${inputStyle} ${error ? "border-red-500" : ""}`}
     />
+
+    {error && (
+      <p className="text-red-500 text-xs mt-1.5" role="alert">
+        {error}
+      </p>
+    )}
   </div>
 );
 
@@ -233,35 +246,77 @@ export default function AdminSettings() {
 
   const [activeTab, setActiveTab] = useState("general");
 
-  const [settings, setSettings] = useState(loadSettings);
-
   const [message, setMessage] = useState("");
+  const [validationError, setValidationError] = useState("");
+
+  const formik = useFormik({
+    initialValues: loadSettings(),
+    validationSchema: adminSettingsValidationSchema,
+    onSubmit: (values, { setSubmitting }) => {
+      localStorage.setItem(
+        "adminSettings",
+        JSON.stringify(values)
+      );
+
+      setValidationError("");
+      setMessage("Settings saved successfully!");
+      setSubmitting(false);
+
+      setTimeout(() => {
+        setMessage("");
+      }, 3000);
+    },
+  });
+
+  const settings = formik.values;
 
   // UPDATE SETTINGS
   const updateSetting = (section, key, value) => {
-    setSettings((prev) => ({
-      ...prev,
-
-      [section]: {
-        ...prev[section],
-        [key]: value
-      }
-    }));
+    formik.setFieldValue(`${section}.${key}`, value);
   };
 
-  // SAVE SETTINGS
-  const handleSave = () => {
+  // GET NESTED FIELD ERROR WHEN TOUCHED
+  const getFieldError = (section, key) => {
+    return formik.touched?.[section]?.[key] && formik.errors?.[section]?.[key]
+      ? formik.errors[section][key]
+      : "";
+  };
 
-    localStorage.setItem(
-      "adminSettings",
-      JSON.stringify(settings)
-    );
+  // SAVE WITH TAB FOCUS ON FIRST ERROR
+  const handleSettingsSubmit = async (e) => {
+    e.preventDefault();
+    setValidationError("");
 
-    setMessage("Settings saved successfully!");
+    const errors = await formik.validateForm();
 
-    setTimeout(() => {
+    if (Object.keys(errors).length > 0) {
+      formik.setTouched({
+        store: { name: true, email: true, phone: true, address: true },
+        general: { language: true, timezone: true },
+        payments: { currency: true },
+        shipping: { charge: true, freeLimit: true, deliveryDays: true, stockLimit: true },
+        appearance: { logo: true, banner: true },
+        privacy: { privacyPolicy: true, terms: true, returnPolicy: true },
+      });
+
+      if (errors.store || errors.general) {
+        setActiveTab("general");
+      } else if (errors.payments) {
+        setActiveTab("payments");
+      } else if (errors.shipping) {
+        setActiveTab("shipping");
+      } else if (errors.appearance) {
+        setActiveTab("appearance");
+      } else if (errors.privacy) {
+        setActiveTab("privacy");
+      }
+
       setMessage("");
-    }, 3000);
+      setValidationError("Please fix the highlighted validation errors before saving.");
+      return;
+    }
+
+    formik.handleSubmit(e);
   };
 
   // SETTINGS MENU
@@ -359,6 +414,14 @@ export default function AdminSettings() {
             </div>
           )}
 
+          {/* VALIDATION ERROR SUMMARY */}
+
+          {validationError && (
+            <div className="mb-6 bg-red-50 text-red-700 border border-red-200 rounded-xl p-4 text-sm font-medium" role="alert">
+              {validationError}
+            </div>
+          )}
+
           {/* SETTINGS LAYOUT */}
 
           <div className="grid lg:grid-cols-[250px_1fr] gap-6">
@@ -404,7 +467,7 @@ export default function AdminSettings() {
 
             {/* SETTINGS CONTENT */}
 
-            <div className="min-w-0">
+            <form onSubmit={handleSettingsSubmit} noValidate className="min-w-0">
 
               {/* GENERAL SETTINGS */}
 
@@ -421,35 +484,40 @@ export default function AdminSettings() {
 
                     <Field
                       label="Store Name"
+                      name="store.name"
+                      placeholder="Enter store name"
                       value={settings.store.name}
-                      onChange={(e) =>
-                        updateSetting("store", "name", e.target.value)
-                      }
+                      onChange={formik.handleChange}
+                      onBlur={formik.handleBlur}
+                      error={getFieldError("store", "name")}
                     />
 
                     <Field
                       label="Store Email"
+                      name="store.email"
                       type="email"
                       value={settings.store.email}
-                      onChange={(e) =>
-                        updateSetting("store", "email", e.target.value)
-                      }
+                      onChange={formik.handleChange}
+                      onBlur={formik.handleBlur}
+                      error={getFieldError("store", "email")}
                     />
 
                     <Field
                       label="Phone Number"
+                      name="store.phone"
                       value={settings.store.phone}
-                      onChange={(e) =>
-                        updateSetting("store", "phone", e.target.value)
-                      }
+                      onChange={formik.handleChange}
+                      onBlur={formik.handleBlur}
+                      error={getFieldError("store", "phone")}
                     />
 
                     <Field
                       label="Store Address"
+                      name="store.address"
                       value={settings.store.address}
-                      onChange={(e) =>
-                        updateSetting("store", "address", e.target.value)
-                      }
+                      onChange={formik.handleChange}
+                      onBlur={formik.handleBlur}
+                      error={getFieldError("store", "address")}
                     />
 
                     <div>
@@ -692,38 +760,42 @@ export default function AdminSettings() {
 
                     <Field
                       label="Shipping Charge (₹)"
+                      name="shipping.charge"
                       type="number"
                       value={settings.shipping.charge}
-                      onChange={(e) =>
-                        updateSetting("shipping", "charge", e.target.value)
-                      }
+                      onChange={formik.handleChange}
+                      onBlur={formik.handleBlur}
+                      error={getFieldError("shipping", "charge")}
                     />
 
                     <Field
                       label="Free Shipping Above (₹)"
+                      name="shipping.freeLimit"
                       type="number"
                       value={settings.shipping.freeLimit}
-                      onChange={(e) =>
-                        updateSetting("shipping", "freeLimit", e.target.value)
-                      }
+                      onChange={formik.handleChange}
+                      onBlur={formik.handleBlur}
+                      error={getFieldError("shipping", "freeLimit")}
                     />
 
                     <Field
                       label="Estimated Delivery Days"
+                      name="shipping.deliveryDays"
                       type="number"
                       value={settings.shipping.deliveryDays}
-                      onChange={(e) =>
-                        updateSetting("shipping", "deliveryDays", e.target.value)
-                      }
+                      onChange={formik.handleChange}
+                      onBlur={formik.handleBlur}
+                      error={getFieldError("shipping", "deliveryDays")}
                     />
 
                     <Field
                       label="Low Stock Alert Quantity"
+                      name="shipping.stockLimit"
                       type="number"
                       value={settings.shipping.stockLimit}
-                      onChange={(e) =>
-                        updateSetting("shipping", "stockLimit", e.target.value)
-                      }
+                      onChange={formik.handleChange}
+                      onBlur={formik.handleBlur}
+                      error={getFieldError("shipping", "stockLimit")}
                     />
 
                   </div>
@@ -836,20 +908,22 @@ export default function AdminSettings() {
 
                     <Field
                       label="Website Logo URL"
+                      name="appearance.logo"
                       placeholder="Enter logo image URL"
                       value={settings.appearance.logo}
-                      onChange={(e) =>
-                        updateSetting("appearance", "logo", e.target.value)
-                      }
+                      onChange={formik.handleChange}
+                      onBlur={formik.handleBlur}
+                      error={getFieldError("appearance", "logo")}
                     />
 
                     <Field
                       label="Homepage Banner URL"
+                      name="appearance.banner"
                       placeholder="Enter banner image URL"
                       value={settings.appearance.banner}
-                      onChange={(e) =>
-                        updateSetting("appearance", "banner", e.target.value)
-                      }
+                      onChange={formik.handleChange}
+                      onBlur={formik.handleBlur}
+                      error={getFieldError("appearance", "banner")}
                     />
 
                     {settings.appearance.logo && (
@@ -926,41 +1000,32 @@ export default function AdminSettings() {
 
                     <Field
                       label="Privacy Policy URL"
+                      name="privacy.privacyPolicy"
                       placeholder="Enter privacy policy page URL"
                       value={settings.privacy.privacyPolicy}
-                      onChange={(e) =>
-                        updateSetting(
-                          "privacy",
-                          "privacyPolicy",
-                          e.target.value
-                        )
-                      }
+                      onChange={formik.handleChange}
+                      onBlur={formik.handleBlur}
+                      error={getFieldError("privacy", "privacyPolicy")}
                     />
 
                     <Field
                       label="Terms & Conditions URL"
+                      name="privacy.terms"
                       placeholder="Enter terms and conditions URL"
                       value={settings.privacy.terms}
-                      onChange={(e) =>
-                        updateSetting(
-                          "privacy",
-                          "terms",
-                          e.target.value
-                        )
-                      }
+                      onChange={formik.handleChange}
+                      onBlur={formik.handleBlur}
+                      error={getFieldError("privacy", "terms")}
                     />
 
                     <Field
                       label="Return Policy URL"
+                      name="privacy.returnPolicy"
                       placeholder="Enter return policy page URL"
                       value={settings.privacy.returnPolicy}
-                      onChange={(e) =>
-                        updateSetting(
-                          "privacy",
-                          "returnPolicy",
-                          e.target.value
-                        )
-                      }
+                      onChange={formik.handleChange}
+                      onBlur={formik.handleBlur}
+                      error={getFieldError("privacy", "returnPolicy")}
                     />
 
                   </div>
@@ -973,17 +1038,17 @@ export default function AdminSettings() {
               <div className="flex justify-end mt-6 pb-8">
 
                 <button
-                  type="button"
-                  onClick={handleSave}
-                  className="flex items-center justify-center gap-2 bg-[#873B12] hover:bg-[#54260E] text-white px-7 py-3 rounded-xl font-semibold shadow-md transition"
+                  type="submit"
+                  disabled={formik.isSubmitting}
+                  className="flex items-center justify-center gap-2 bg-[#873B12] hover:bg-[#54260E] text-white px-7 py-3 rounded-xl font-semibold shadow-md transition disabled:opacity-70 disabled:cursor-not-allowed"
                 >
                   <Save size={19} />
-                  Save Settings
+                  {formik.isSubmitting ? "Saving..." : "Save Settings"}
                 </button>
 
               </div>
 
-            </div>
+            </form>
 
           </div>
 

@@ -1,6 +1,7 @@
 
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { useFormik } from "formik";
 
 import {
   Mail,
@@ -10,43 +11,38 @@ import {
   ArrowRight
 } from "lucide-react";
 
+import { loginValidationSchema } from "../validation/validationSchemas";
+
 function Login() {
 
   const navigate = useNavigate();
 
   const [showPassword, setShowPassword] = useState(false);
 
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const formik = useFormik({
+    initialValues: {
+      email: "",
+      password: "",
+      rememberMe: false,
+    },
+    validationSchema: loginValidationSchema,
+    onSubmit: (values, { setSubmitting }) => {
+      // Frontend demo login
+      // Backend authentication is not connected yet.
+      const user = {
+        email: values.email.trim(),
+      };
 
-  const [error, setError] = useState("");
+      localStorage.setItem("user", JSON.stringify(user));
+      localStorage.setItem("isLoggedIn", "true");
 
-  const handleLogin = (e) => {
-    e.preventDefault();
+      setSubmitting(false);
+      alert("Login successful!");
 
-    setError("");
-
-    // Basic frontend validation
-    if (!email.trim() || !password.trim()) {
-      setError("Please enter your email and password.");
-      return;
-    }
-
-    // Frontend demo login
-    // Backend authentication is not connected yet.
-
-    const user = {
-      email: email.trim()
-    };
-
-    localStorage.setItem("user", JSON.stringify(user));
-    localStorage.setItem("isLoggedIn", "true");
-
-    alert("Login successful!");
-
-    // Redirect to Home Page
-    navigate("/");
-  };
+      // Redirect to Home Page
+      navigate("/");
+    },
+  });
 
   return (
     <div className="min-h-screen bg-[#FAF7F0] flex items-center justify-center px-5 py-12">
@@ -99,7 +95,7 @@ function Login() {
           </div>
 
 
-          <form onSubmit={handleLogin} className="space-y-6">
+          <form onSubmit={formik.handleSubmit} noValidate className="space-y-6">
 
             {/* EMAIL */}
 
@@ -109,21 +105,34 @@ function Login() {
                 Email Address
               </label>
 
-              <div className="flex items-center border border-gray-200 rounded-xl px-4 focus-within:border-[#A47B52]">
+              <div
+                className={`flex items-center border rounded-xl px-4 focus-within:border-[#A47B52] ${
+                  formik.touched.email && formik.errors.email
+                    ? "border-red-500"
+                    : "border-gray-200"
+                }`}
+              >
 
                 <Mail size={19} className="text-[#A47B52]" />
 
                 <input
                   type="email"
+                  name="email"
                   placeholder="Enter your email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
+                  value={formik.values.email}
+                  onChange={formik.handleChange}
+                  onBlur={formik.handleBlur}
                   autoComplete="email"
                   className="w-full p-3 outline-none bg-transparent"
                 />
 
               </div>
+
+              {formik.touched.email && formik.errors.email && (
+                <p className="text-red-500 text-xs mt-1.5" role="alert">
+                  {formik.errors.email}
+                </p>
+              )}
 
             </div>
 
@@ -136,16 +145,23 @@ function Login() {
                 Password
               </label>
 
-              <div className="flex items-center border border-gray-200 rounded-xl px-4 focus-within:border-[#A47B52]">
+              <div
+                className={`flex items-center border rounded-xl px-4 focus-within:border-[#A47B52] ${
+                  formik.touched.password && formik.errors.password
+                    ? "border-red-500"
+                    : "border-gray-200"
+                }`}
+              >
 
                 <Lock size={19} className="text-[#A47B52]" />
 
                 <input
                   type={showPassword ? "text" : "password"}
+                  name="password"
                   placeholder="Enter your password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
+                  value={formik.values.password}
+                  onChange={formik.handleChange}
+                  onBlur={formik.handleBlur}
                   autoComplete="current-password"
                   className="w-full p-3 outline-none bg-transparent"
                 />
@@ -165,6 +181,12 @@ function Login() {
 
               </div>
 
+              {formik.touched.password && formik.errors.password && (
+                <p className="text-red-500 text-xs mt-1.5" role="alert">
+                  {formik.errors.password}
+                </p>
+              )}
+
             </div>
 
 
@@ -176,6 +198,9 @@ function Login() {
 
                 <input
                   type="checkbox"
+                  name="rememberMe"
+                  checked={formik.values.rememberMe}
+                  onChange={formik.handleChange}
                   className="accent-[#8B6748]"
                 />
 
@@ -193,22 +218,14 @@ function Login() {
             </div>
 
 
-            {/* ERROR MESSAGE */}
-
-            {error && (
-              <p className="text-red-500 text-sm">
-                {error}
-              </p>
-            )}
-
-
             {/* LOGIN BUTTON */}
 
             <button
               type="submit"
-              className="w-full bg-[#8B6748] text-white py-3 rounded-xl font-semibold hover:bg-[#6F5037] transition flex items-center justify-center gap-2"
+              disabled={formik.isSubmitting}
+              className="w-full bg-[#8B6748] text-white py-3 rounded-xl font-semibold hover:bg-[#6F5037] transition flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
             >
-              Login
+              {formik.isSubmitting ? "Logging in..." : "Login"}
               <ArrowRight size={18} />
             </button>
 

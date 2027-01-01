@@ -1,6 +1,7 @@
 
 import React from "react";
 import { Link } from "react-router-dom";
+import { useFormik } from "formik";
 
 import {
   Palette,
@@ -13,13 +14,27 @@ import {
   ArrowRight
 } from "lucide-react";
 
+import { customOrderValidationSchema } from "../validation/validationSchemas";
+
 function CustomOrder() {
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-
-    alert("Your custom order request has been submitted!");
-  };
+  const formik = useFormik({
+    initialValues: {
+      name: "",
+      email: "",
+      category: "",
+      color: "",
+      budget: "",
+      address: "",
+      description: "",
+    },
+    validationSchema: customOrderValidationSchema,
+    onSubmit: (_values, { resetForm, setSubmitting }) => {
+      alert("Your custom order request has been submitted!");
+      resetForm();
+      setSubmitting(false);
+    },
+  });
 
   const categories = [
     {
@@ -279,7 +294,8 @@ function CustomOrder() {
           </div>
 
           <form
-            onSubmit={handleSubmit}
+            onSubmit={formik.handleSubmit}
+            noValidate
             className="grid grid-cols-1 md:grid-cols-2 gap-6"
           >
 
@@ -292,10 +308,23 @@ function CustomOrder() {
 
               <input
                 type="text"
+                name="name"
+                value={formik.values.name}
+                onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
                 placeholder="Enter your name"
-                required
-                className="w-full border border-gray-200 rounded-xl p-3 outline-none focus:border-[#A47B52] focus:ring-2 focus:ring-[#A47B52]/20 transition"
+                className={`w-full border rounded-xl p-3 outline-none focus:border-[#A47B52] focus:ring-2 focus:ring-[#A47B52]/20 transition ${
+                  formik.touched.name && formik.errors.name
+                    ? "border-red-500"
+                    : "border-gray-200"
+                }`}
               />
+
+              {formik.touched.name && formik.errors.name && (
+                <p className="text-red-500 text-xs mt-1.5" role="alert">
+                  {formik.errors.name}
+                </p>
+              )}
             </div>
 
 
@@ -308,10 +337,23 @@ function CustomOrder() {
 
               <input
                 type="email"
+                name="email"
+                value={formik.values.email}
+                onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
                 placeholder="Enter your email"
-                required
-                className="w-full border border-gray-200 rounded-xl p-3 outline-none focus:border-[#A47B52] focus:ring-2 focus:ring-[#A47B52]/20 transition"
+                className={`w-full border rounded-xl p-3 outline-none focus:border-[#A47B52] focus:ring-2 focus:ring-[#A47B52]/20 transition ${
+                  formik.touched.email && formik.errors.email
+                    ? "border-red-500"
+                    : "border-gray-200"
+                }`}
               />
+
+              {formik.touched.email && formik.errors.email && (
+                <p className="text-red-500 text-xs mt-1.5" role="alert">
+                  {formik.errors.email}
+                </p>
+              )}
             </div>
 
 
@@ -323,21 +365,33 @@ function CustomOrder() {
               </label>
 
               <select
-                required
-                defaultValue=""
-                className="w-full border border-gray-200 rounded-xl p-3 outline-none focus:border-[#A47B52] bg-white"
+                name="category"
+                value={formik.values.category}
+                onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
+                className={`w-full border rounded-xl p-3 outline-none focus:border-[#A47B52] bg-white ${
+                  formik.touched.category && formik.errors.category
+                    ? "border-red-500"
+                    : "border-gray-200"
+                }`}
               >
                 <option value="" disabled>
                   Select category
                 </option>
 
-                <option>Handicrafts</option>
-                <option>Pottery</option>
-                <option>Gift-Pack Material</option>
-                <option>Jewelry</option>
-                <option>Wooden Crafts</option>
+                <option value="Handicrafts">Handicrafts</option>
+                <option value="Pottery">Pottery</option>
+                <option value="Gift-Pack Material">Gift-Pack Material</option>
+                <option value="Jewelry">Jewelry</option>
+                <option value="Wooden Crafts">Wooden Crafts</option>
 
               </select>
+
+              {formik.touched.category && formik.errors.category && (
+                <p className="text-red-500 text-xs mt-1.5" role="alert">
+                  {formik.errors.category}
+                </p>
+              )}
             </div>
 
 
@@ -350,9 +404,23 @@ function CustomOrder() {
 
               <input
                 type="text"
+                name="color"
+                value={formik.values.color}
+                onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
                 placeholder="Example: Cream, Brown, Pink"
-                className="w-full border border-gray-200 rounded-xl p-3 outline-none focus:border-[#A47B52] focus:ring-2 focus:ring-[#A47B52]/20 transition"
+                className={`w-full border rounded-xl p-3 outline-none focus:border-[#A47B52] focus:ring-2 focus:ring-[#A47B52]/20 transition ${
+                  formik.touched.color && formik.errors.color
+                    ? "border-red-500"
+                    : "border-gray-200"
+                }`}
               />
+
+              {formik.touched.color && formik.errors.color && (
+                <p className="text-red-500 text-xs mt-1.5" role="alert">
+                  {formik.errors.color}
+                </p>
+              )}
             </div>
 
 
@@ -365,17 +433,30 @@ function CustomOrder() {
 
   <input
     type="number"
-    min="0"
+    name="budget"
+    value={formik.values.budget}
+    onChange={formik.handleChange}
+    onBlur={formik.handleBlur}
+    min="1"
     step="1"
     placeholder="Enter your budget"
-    required
     onKeyDown={(e) => {
       if (e.key === "-" || e.key === "e" || e.key === "E") {
         e.preventDefault();
       }
     }}
-    className="w-full border border-gray-200 rounded-xl p-3 outline-none focus:border-[#A47B52] focus:ring-2 focus:ring-[#A47B52]/20 transition"
+    className={`w-full border rounded-xl p-3 outline-none focus:border-[#A47B52] focus:ring-2 focus:ring-[#A47B52]/20 transition ${
+      formik.touched.budget && formik.errors.budget
+        ? "border-red-500"
+        : "border-gray-200"
+    }`}
   />
+
+  {formik.touched.budget && formik.errors.budget && (
+    <p className="text-red-500 text-xs mt-1.5" role="alert">
+      {formik.errors.budget}
+    </p>
+  )}
 </div>
 
 {/* ADDRESS */}
@@ -386,11 +467,24 @@ function CustomOrder() {
   </label>
 
   <textarea
+    name="address"
+    value={formik.values.address}
+    onChange={formik.handleChange}
+    onBlur={formik.handleBlur}
     rows="3"
     placeholder="Enter your complete address"
-    required
-    className="w-full min-h-110px border border-gray-200 rounded-xl p-3 outline-none focus:border-[#A47B52] focus:ring-2 focus:ring-[#A47B52]/20 transition resize-y"
+    className={`w-full min-h-110px border rounded-xl p-3 outline-none focus:border-[#A47B52] focus:ring-2 focus:ring-[#A47B52]/20 transition resize-y ${
+      formik.touched.address && formik.errors.address
+        ? "border-red-500"
+        : "border-gray-200"
+    }`}
   />
+
+  {formik.touched.address && formik.errors.address && (
+    <p className="text-red-500 text-xs mt-1.5" role="alert">
+      {formik.errors.address}
+    </p>
+  )}
 </div>
             {/* DESCRIPTION */}
 
@@ -400,11 +494,24 @@ function CustomOrder() {
               </label>
 
               <textarea
+                name="description"
+                value={formik.values.description}
+                onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
                 rows="4"
                 placeholder="Describe your custom product..."
-                required
-                className="w-full border border-gray-200 rounded-xl p-3 outline-none focus:border-[#A47B52] focus:ring-2 focus:ring-[#A47B52]/20 transition resize-y"
+                className={`w-full border rounded-xl p-3 outline-none focus:border-[#A47B52] focus:ring-2 focus:ring-[#A47B52]/20 transition resize-y ${
+                  formik.touched.description && formik.errors.description
+                    ? "border-red-500"
+                    : "border-gray-200"
+                }`}
               />
+
+              {formik.touched.description && formik.errors.description && (
+                <p className="text-red-500 text-xs mt-1.5" role="alert">
+                  {formik.errors.description}
+                </p>
+              )}
             </div>
 
 
@@ -414,10 +521,11 @@ function CustomOrder() {
 
               <button
                 type="submit"
-                className="w-full bg-[#8B6748] text-white py-4 rounded-xl font-semibold hover:bg-[#6F5037] transition duration-300 flex justify-center items-center gap-3 shadow-md"
+                disabled={formik.isSubmitting}
+                className="w-full bg-[#8B6748] text-white py-4 rounded-xl font-semibold hover:bg-[#6F5037] transition duration-300 flex justify-center items-center gap-3 shadow-md disabled:opacity-70 disabled:cursor-not-allowed"
               >
                 <Send size={18} />
-                Submit Request
+                {formik.isSubmitting ? "Submitting..." : "Submit Request"}
               </button>
 
             </div>

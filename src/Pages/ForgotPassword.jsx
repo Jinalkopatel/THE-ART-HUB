@@ -1,6 +1,7 @@
 
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useFormik } from "formik";
 import {
   Lock,
   Eye,
@@ -8,13 +9,11 @@ import {
   CheckCircle,
   ArrowLeft
 } from "lucide-react";
+import { forgotPasswordValidationSchema } from "../validation/validationSchemas";
 
 function ForgotPassword() {
 
   const navigate = useNavigate();
-
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
 
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
@@ -22,40 +21,39 @@ function ForgotPassword() {
   const [message, setMessage] = useState("");
   const [success, setSuccess] = useState(false);
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
+  const formik = useFormik({
+    initialValues: {
+      password: "",
+      confirmPassword: "",
+    },
+    validationSchema: forgotPasswordValidationSchema,
+    onSubmit: (values, { setSubmitting }) => {
+      setMessage("");
 
-    if (password.length < 8) {
-      setMessage("Password must be at least 8 characters.");
-      return;
-    }
+      const users = JSON.parse(localStorage.getItem("users")) || [];
 
-    if (password !== confirmPassword) {
-      setMessage("Password and Confirm Password do not match!");
-      return;
-    }
+      // Demo only: update currently stored account
+      const currentEmail = localStorage.getItem("loggedInUser");
 
-    const users = JSON.parse(localStorage.getItem("users")) || [];
+      const updatedUsers = users.map((user) =>
+        user.email === currentEmail
+          ? { ...user, password: values.password }
+          : user
+      );
 
-    // Demo only: update currently stored account
-    const currentEmail = localStorage.getItem("loggedInUser");
+      if (!currentEmail || !users.some((user) => user.email === currentEmail)) {
+        setMessage("Account verification is required to change password.");
+        setSubmitting(false);
+        return;
+      }
 
-    const updatedUsers = users.map((user) =>
-      user.email === currentEmail
-        ? { ...user, password: password }
-        : user
-    );
+      localStorage.setItem("users", JSON.stringify(updatedUsers));
 
-    if (!currentEmail || !users.some(user => user.email === currentEmail)) {
-      setMessage("Account verification is required to change password.");
-      return;
-    }
-
-    localStorage.setItem("users", JSON.stringify(updatedUsers));
-
-    setSuccess(true);
-    setMessage("");
-  };
+      setSuccess(true);
+      setMessage("");
+      setSubmitting(false);
+    },
+  });
 
   return (
     <div className="min-h-screen bg-[#FAF7F0] flex items-center justify-center px-5 py-12">
@@ -86,7 +84,7 @@ function ForgotPassword() {
 
         {!success ? (
 
-          <form onSubmit={handleSubmit} className="mt-8 space-y-5">
+          <form onSubmit={formik.handleSubmit} noValidate className="mt-8 space-y-5">
 
             <div>
 
@@ -94,30 +92,45 @@ function ForgotPassword() {
                 New Password
               </label>
 
-              <div className="flex items-center border border-gray-200 rounded-xl px-4">
+              <div
+                className={`flex items-center border rounded-xl px-4 focus-within:border-[#A47B52] ${
+                  formik.touched.password && formik.errors.password
+                    ? "border-red-500"
+                    : "border-gray-200"
+                }`}
+              >
 
                 <Lock size={19} className="text-[#A47B52]" />
 
                 <input
                   type={showPassword ? "text" : "password"}
-                  value={password}
+                  name="password"
+                  value={formik.values.password}
                   onChange={(e) => {
-                    setPassword(e.target.value);
+                    formik.handleChange(e);
                     setMessage("");
                   }}
+                  onBlur={formik.handleBlur}
                   placeholder="Enter new password"
-                  required
+                  autoComplete="new-password"
                   className="w-full p-3 outline-none bg-transparent"
                 />
 
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
                 >
                   {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
                 </button>
 
               </div>
+
+              {formik.touched.password && formik.errors.password && (
+                <p className="text-red-500 text-xs mt-1.5" role="alert">
+                  {formik.errors.password}
+                </p>
+              )}
 
             </div>
 
@@ -127,44 +140,60 @@ function ForgotPassword() {
                 Confirm Password
               </label>
 
-              <div className="flex items-center border border-gray-200 rounded-xl px-4">
+              <div
+                className={`flex items-center border rounded-xl px-4 focus-within:border-[#A47B52] ${
+                  formik.touched.confirmPassword && formik.errors.confirmPassword
+                    ? "border-red-500"
+                    : "border-gray-200"
+                }`}
+              >
 
                 <Lock size={19} className="text-[#A47B52]" />
 
                 <input
                   type={showConfirm ? "text" : "password"}
-                  value={confirmPassword}
+                  name="confirmPassword"
+                  value={formik.values.confirmPassword}
                   onChange={(e) => {
-                    setConfirmPassword(e.target.value);
+                    formik.handleChange(e);
                     setMessage("");
                   }}
+                  onBlur={formik.handleBlur}
                   placeholder="Confirm new password"
-                  required
+                  autoComplete="new-password"
                   className="w-full p-3 outline-none bg-transparent"
                 />
 
                 <button
                   type="button"
                   onClick={() => setShowConfirm(!showConfirm)}
+                  aria-label={showConfirm ? "Hide confirm password" : "Show confirm password"}
                 >
                   {showConfirm ? <EyeOff size={19} /> : <Eye size={19} />}
                 </button>
 
               </div>
 
+              {formik.touched.confirmPassword && formik.errors.confirmPassword && (
+                <p className="text-red-500 text-xs mt-1.5" role="alert">
+                  {formik.errors.confirmPassword}
+                </p>
+              )}
+
             </div>
 
             {message && (
-              <p className="text-sm text-center text-red-600">
+              <p className="text-sm text-center text-red-600" role="alert">
                 {message}
               </p>
             )}
 
             <button
               type="submit"
-              className="w-full bg-[#8B6748] text-white py-3 rounded-xl font-semibold hover:bg-[#6F5037] transition"
+              disabled={formik.isSubmitting}
+              className="w-full bg-[#8B6748] text-white py-3 rounded-xl font-semibold hover:bg-[#6F5037] transition disabled:opacity-70 disabled:cursor-not-allowed"
             >
-              Update Password
+              {formik.isSubmitting ? "Updating..." : "Update Password"}
             </button>
 
           </form>

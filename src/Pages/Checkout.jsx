@@ -1,6 +1,7 @@
 
 import React, { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { useFormik } from "formik";
 
 import {
   MapPin,
@@ -15,6 +16,7 @@ import {
 } from "lucide-react";
 
 import { useCart } from "../context/CartContext";
+import { checkoutValidationSchema } from "../validation/validationSchemas";
 
 export default function Checkout() {
 
@@ -41,21 +43,9 @@ export default function Checkout() {
 
 
 
-  const [paymentMethod, setPaymentMethod] = useState("COD");
-  const [saveAddress, setSaveAddress] = useState(false);
   const [orderPlaced, setOrderPlaced] = useState(false);
   const [orderId, setOrderId] = useState("");
-
-  const [address, setAddress] = useState({
-    fullName: "",
-    mobile: "",
-    email: "",
-    address: "",
-    city: "",
-    state: "",
-    pincode: "",
-    landmark: "",
-  });
+  const [placedPaymentMethod, setPlacedPaymentMethod] = useState("COD");
 
   // SHIPPING CHARGE
   const shippingCharge = 50;
@@ -72,68 +62,84 @@ export default function Checkout() {
   const total =
     subtotal + (checkoutItems.length > 0 ? shippingCharge : 0);
 
-  // HANDLE INPUT
-  const handleChange = (e) => {
-    const { name, value } = e.target;
+  // FORMIK SETUP
+  const formik = useFormik({
+    initialValues: {
+      fullName: "",
+      mobile: "",
+      email: "",
+      address: "",
+      city: "",
+      state: "",
+      pincode: "",
+      landmark: "",
+      saveAddress: false,
+      paymentMethod: "COD",
+    },
+    validationSchema: checkoutValidationSchema,
+    onSubmit: (values, { setSubmitting }) => {
+      if (checkoutItems.length === 0) {
+        alert("Your order is empty!");
+        setSubmitting(false);
+        return;
+      }
 
-    setAddress((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
-  };
+      const customerAddress = {
+        fullName: values.fullName.trim(),
+        mobile: values.mobile.trim(),
+        email: values.email.trim(),
+        address: values.address.trim(),
+        city: values.city.trim(),
+        state: values.state.trim(),
+        pincode: values.pincode.trim(),
+        landmark: values.landmark.trim(),
+      };
 
-  // PLACE ORDER
-  const handlePlaceOrder = (e) => {
+      const newOrderId =
+        "ART" + Date.now().toString().slice(-8);
 
-    e.preventDefault();
+      const order = {
+        orderId: newOrderId,
+        customer: customerAddress,
+        products: checkoutItems,
+        subtotal,
+        shippingCharge,
+        total,
+        paymentMethod: values.paymentMethod,
+        orderDate: new Date().toLocaleDateString(),
+        status: "Order Placed",
+        orderType: isBuyNow ? "Buy Now" : "Cart Order",
+      };
 
-    if (checkoutItems.length === 0) {
-      alert("Your order is empty!");
-      return;
-    }
-
-    const newOrderId =
-      "ART" + Date.now().toString().slice(-8);
-
-    const order = {
-      orderId: newOrderId,
-      customer: address,
-      products: checkoutItems,
-      subtotal,
-      shippingCharge,
-      total,
-      paymentMethod,
-      orderDate: new Date().toLocaleDateString(),
-      status: "Order Placed",
-      orderType: isBuyNow ? "Buy Now" : "Cart Order",
-    };
-
-    // SAVE ORDER
-    const previousOrders = JSON.parse(
-      localStorage.getItem("artHubOrders") || "[]"
-    );
-
-    localStorage.setItem(
-      "artHubOrders",
-      JSON.stringify([...previousOrders, order])
-    );
-
-    // SAVE ADDRESS
-    if (saveAddress) {
-      localStorage.setItem(
-        "artHubAddress",
-        JSON.stringify(address)
+      // SAVE ORDER
+      const previousOrders = JSON.parse(
+        localStorage.getItem("artHubOrders") || "[]"
       );
-    }
 
-    setOrderId(newOrderId);
-    setOrderPlaced(true);
+      localStorage.setItem(
+        "artHubOrders",
+        JSON.stringify([...previousOrders, order])
+      );
 
-    window.scrollTo({
-      top: 0,
-      behavior: "smooth",
-    });
-  };
+      // SAVE ADDRESS
+      if (values.saveAddress) {
+        localStorage.setItem(
+          "artHubAddress",
+          JSON.stringify(customerAddress)
+        );
+      }
+
+      setOrderId(newOrderId);
+      setPlacedPaymentMethod(values.paymentMethod);
+      setOrderPlaced(true);
+      setSubmitting(false);
+
+      window.scrollTo({
+        top: 0,
+        behavior: "smooth",
+      });
+    },
+  });
 
   // ORDER SUCCESS SCREEN
   if (orderPlaced) {
@@ -182,7 +188,7 @@ export default function Checkout() {
                 Payment
               </span>
 
-              <strong>{paymentMethod}</strong>
+              <strong>{placedPaymentMethod}</strong>
             </div>
 
           </div>
@@ -270,7 +276,7 @@ export default function Checkout() {
 
         ) : (
 
-          <form onSubmit={handlePlaceOrder}>
+          <form onSubmit={formik.handleSubmit} noValidate>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-7">
 
@@ -312,12 +318,22 @@ export default function Checkout() {
                       <input
                         type="text"
                         name="fullName"
-                        value={address.fullName}
-                        onChange={handleChange}
+                        value={formik.values.fullName}
+                        onChange={formik.handleChange}
+                        onBlur={formik.handleBlur}
                         placeholder="Enter your full name"
-                        required
-                        className="w-full border border-[#e5d5c5] rounded-xl px-4 py-3 outline-none focus:border-[#75472e] focus:ring-2 focus:ring-[#75472e]/10"
+                        className={`w-full border rounded-xl px-4 py-3 outline-none focus:border-[#75472e] focus:ring-2 focus:ring-[#75472e]/10 ${
+                          formik.touched.fullName && formik.errors.fullName
+                            ? "border-red-500"
+                            : "border-[#e5d5c5]"
+                        }`}
                       />
+
+                      {formik.touched.fullName && formik.errors.fullName && (
+                        <p className="text-red-500 text-xs mt-1.5" role="alert">
+                          {formik.errors.fullName}
+                        </p>
+                      )}
                     </div>
 
                     {/* MOBILE */}
@@ -330,14 +346,23 @@ export default function Checkout() {
                       <input
                         type="tel"
                         name="mobile"
-                        value={address.mobile}
-                        onChange={handleChange}
+                        value={formik.values.mobile}
+                        onChange={formik.handleChange}
+                        onBlur={formik.handleBlur}
                         placeholder="Enter mobile number"
-                        pattern="[6-9][0-9]{9}"
                         maxLength={10}
-                        required
-                        className="w-full border border-[#e5d5c5] rounded-xl px-4 py-3 outline-none focus:border-[#75472e] focus:ring-2 focus:ring-[#75472e]/10"
+                        className={`w-full border rounded-xl px-4 py-3 outline-none focus:border-[#75472e] focus:ring-2 focus:ring-[#75472e]/10 ${
+                          formik.touched.mobile && formik.errors.mobile
+                            ? "border-red-500"
+                            : "border-[#e5d5c5]"
+                        }`}
                       />
+
+                      {formik.touched.mobile && formik.errors.mobile && (
+                        <p className="text-red-500 text-xs mt-1.5" role="alert">
+                          {formik.errors.mobile}
+                        </p>
+                      )}
                     </div>
 
                     {/* EMAIL */}
@@ -350,12 +375,22 @@ export default function Checkout() {
                       <input
                         type="email"
                         name="email"
-                        value={address.email}
-                        onChange={handleChange}
+                        value={formik.values.email}
+                        onChange={formik.handleChange}
+                        onBlur={formik.handleBlur}
                         placeholder="Enter your email"
-                        required
-                        className="w-full border border-[#e5d5c5] rounded-xl px-4 py-3 outline-none focus:border-[#75472e]"
+                        className={`w-full border rounded-xl px-4 py-3 outline-none focus:border-[#75472e] ${
+                          formik.touched.email && formik.errors.email
+                            ? "border-red-500"
+                            : "border-[#e5d5c5]"
+                        }`}
                       />
+
+                      {formik.touched.email && formik.errors.email && (
+                        <p className="text-red-500 text-xs mt-1.5" role="alert">
+                          {formik.errors.email}
+                        </p>
+                      )}
                     </div>
 
                     {/* ADDRESS */}
@@ -367,13 +402,23 @@ export default function Checkout() {
 
                       <textarea
                         name="address"
-                        value={address.address}
-                        onChange={handleChange}
+                        value={formik.values.address}
+                        onChange={formik.handleChange}
+                        onBlur={formik.handleBlur}
                         placeholder="House No, Building, Street, Area"
                         rows="3"
-                        required
-                        className="w-full border border-[#e5d5c5] rounded-xl px-4 py-3 outline-none focus:border-[#75472e] resize-none"
+                        className={`w-full border rounded-xl px-4 py-3 outline-none focus:border-[#75472e] resize-none ${
+                          formik.touched.address && formik.errors.address
+                            ? "border-red-500"
+                            : "border-[#e5d5c5]"
+                        }`}
                       />
+
+                      {formik.touched.address && formik.errors.address && (
+                        <p className="text-red-500 text-xs mt-1.5" role="alert">
+                          {formik.errors.address}
+                        </p>
+                      )}
                     </div>
 
                     {/* CITY */}
@@ -386,12 +431,22 @@ export default function Checkout() {
                       <input
                         type="text"
                         name="city"
-                        value={address.city}
-                        onChange={handleChange}
+                        value={formik.values.city}
+                        onChange={formik.handleChange}
+                        onBlur={formik.handleBlur}
                         placeholder="Enter city"
-                        required
-                        className="w-full border border-[#e5d5c5] rounded-xl px-4 py-3 outline-none focus:border-[#75472e]"
+                        className={`w-full border rounded-xl px-4 py-3 outline-none focus:border-[#75472e] ${
+                          formik.touched.city && formik.errors.city
+                            ? "border-red-500"
+                            : "border-[#e5d5c5]"
+                        }`}
                       />
+
+                      {formik.touched.city && formik.errors.city && (
+                        <p className="text-red-500 text-xs mt-1.5" role="alert">
+                          {formik.errors.city}
+                        </p>
+                      )}
                     </div>
 
                     {/* STATE */}
@@ -404,12 +459,22 @@ export default function Checkout() {
                       <input
                         type="text"
                         name="state"
-                        value={address.state}
-                        onChange={handleChange}
+                        value={formik.values.state}
+                        onChange={formik.handleChange}
+                        onBlur={formik.handleBlur}
                         placeholder="Enter state"
-                        required
-                        className="w-full border border-[#e5d5c5] rounded-xl px-4 py-3 outline-none focus:border-[#75472e]"
+                        className={`w-full border rounded-xl px-4 py-3 outline-none focus:border-[#75472e] ${
+                          formik.touched.state && formik.errors.state
+                            ? "border-red-500"
+                            : "border-[#e5d5c5]"
+                        }`}
                       />
+
+                      {formik.touched.state && formik.errors.state && (
+                        <p className="text-red-500 text-xs mt-1.5" role="alert">
+                          {formik.errors.state}
+                        </p>
+                      )}
                     </div>
 
                     {/* PINCODE */}
@@ -422,14 +487,23 @@ export default function Checkout() {
                       <input
                         type="text"
                         name="pincode"
-                        value={address.pincode}
-                        onChange={handleChange}
+                        value={formik.values.pincode}
+                        onChange={formik.handleChange}
+                        onBlur={formik.handleBlur}
                         placeholder="6-digit pincode"
-                        pattern="[0-9]{6}"
                         maxLength={6}
-                        required
-                        className="w-full border border-[#e5d5c5] rounded-xl px-4 py-3 outline-none focus:border-[#75472e]"
+                        className={`w-full border rounded-xl px-4 py-3 outline-none focus:border-[#75472e] ${
+                          formik.touched.pincode && formik.errors.pincode
+                            ? "border-red-500"
+                            : "border-[#e5d5c5]"
+                        }`}
                       />
+
+                      {formik.touched.pincode && formik.errors.pincode && (
+                        <p className="text-red-500 text-xs mt-1.5" role="alert">
+                          {formik.errors.pincode}
+                        </p>
+                      )}
                     </div>
 
                     {/* LANDMARK */}
@@ -442,11 +516,22 @@ export default function Checkout() {
                       <input
                         type="text"
                         name="landmark"
-                        value={address.landmark}
-                        onChange={handleChange}
+                        value={formik.values.landmark}
+                        onChange={formik.handleChange}
+                        onBlur={formik.handleBlur}
                         placeholder="Nearby landmark"
-                        className="w-full border border-[#e5d5c5] rounded-xl px-4 py-3 outline-none focus:border-[#75472e]"
+                        className={`w-full border rounded-xl px-4 py-3 outline-none focus:border-[#75472e] ${
+                          formik.touched.landmark && formik.errors.landmark
+                            ? "border-red-500"
+                            : "border-[#e5d5c5]"
+                        }`}
                       />
+
+                      {formik.touched.landmark && formik.errors.landmark && (
+                        <p className="text-red-500 text-xs mt-1.5" role="alert">
+                          {formik.errors.landmark}
+                        </p>
+                      )}
                     </div>
 
                   </div>
@@ -457,8 +542,9 @@ export default function Checkout() {
 
                     <input
                       type="checkbox"
-                      checked={saveAddress}
-                      onChange={(e) => setSaveAddress(e.target.checked)}
+                      name="saveAddress"
+                      checked={formik.values.saveAddress}
+                      onChange={formik.handleChange}
                       className="accent-[#75472e] w-4 h-4"
                     />
 
@@ -497,7 +583,7 @@ export default function Checkout() {
                     {/* UPI */}
 
                     <label className={`flex items-center justify-between border rounded-xl p-4 cursor-pointer transition ${
-                      paymentMethod === "UPI"
+                      formik.values.paymentMethod === "UPI"
                         ? "border-[#75472e] bg-[#faf7f2]"
                         : "border-[#e5d5c5] hover:border-[#75472e]"
                     }`}>
@@ -506,10 +592,10 @@ export default function Checkout() {
 
                         <input
                           type="radio"
-                          name="payment"
+                          name="paymentMethod"
                           value="UPI"
-                          checked={paymentMethod === "UPI"}
-                          onChange={(e) => setPaymentMethod(e.target.value)}
+                          checked={formik.values.paymentMethod === "UPI"}
+                          onChange={formik.handleChange}
                           className="accent-[#75472e]"
                         />
 
@@ -531,7 +617,7 @@ export default function Checkout() {
                     {/* COD */}
 
                     <label className={`flex items-center justify-between border rounded-xl p-4 cursor-pointer transition ${
-                      paymentMethod === "COD"
+                      formik.values.paymentMethod === "COD"
                         ? "border-[#75472e] bg-[#faf7f2]"
                         : "border-[#e5d5c5] hover:border-[#75472e]"
                     }`}>
@@ -540,10 +626,10 @@ export default function Checkout() {
 
                         <input
                           type="radio"
-                          name="payment"
+                          name="paymentMethod"
                           value="COD"
-                          checked={paymentMethod === "COD"}
-                          onChange={(e) => setPaymentMethod(e.target.value)}
+                          checked={formik.values.paymentMethod === "COD"}
+                          onChange={formik.handleChange}
                           className="accent-[#75472e]"
                         />
 
@@ -565,7 +651,7 @@ export default function Checkout() {
                     {/* CARD */}
 
                     <label className={`flex items-center justify-between border rounded-xl p-4 cursor-pointer transition ${
-                      paymentMethod === "CARD"
+                      formik.values.paymentMethod === "CARD"
                         ? "border-[#75472e] bg-[#faf7f2]"
                         : "border-[#e5d5c5] hover:border-[#75472e]"
                     }`}>
@@ -574,10 +660,10 @@ export default function Checkout() {
 
                         <input
                           type="radio"
-                          name="payment"
+                          name="paymentMethod"
                           value="CARD"
-                          checked={paymentMethod === "CARD"}
-                          onChange={(e) => setPaymentMethod(e.target.value)}
+                          checked={formik.values.paymentMethod === "CARD"}
+                          onChange={formik.handleChange}
                           className="accent-[#75472e]"
                         />
 
@@ -597,6 +683,12 @@ export default function Checkout() {
                     </label>
 
                   </div>
+
+                  {formik.touched.paymentMethod && formik.errors.paymentMethod && (
+                    <p className="text-red-500 text-xs mt-2" role="alert">
+                      {formik.errors.paymentMethod}
+                    </p>
+                  )}
 
                   <p className="text-xs text-gray-500 mt-4">
                     Note: Online payment options are UI demonstrations.
@@ -734,10 +826,11 @@ export default function Checkout() {
 
                   <button
                     type="submit"
-                    className="w-full mt-7 bg-[#75472e] text-white py-3.5 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-[#4b2b1a] transition duration-300 shadow-md"
+                    disabled={formik.isSubmitting}
+                    className="w-full mt-7 bg-[#75472e] text-white py-3.5 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-[#4b2b1a] transition duration-300 shadow-md disabled:opacity-70 disabled:cursor-not-allowed"
                   >
                     <Lock size={17} />
-                    Place Your Order
+                    {formik.isSubmitting ? "Placing Order..." : "Place Your Order"}
                   </button>
 
                   <p className="text-xs text-center text-gray-500 mt-3">

@@ -1,8 +1,23 @@
 
-import React from 'react'
+import React, { useState } from 'react'
 import { Link } from "react-router-dom";
+import { useFormik } from "formik";
+import { newsletterValidationSchema } from "../validation/validationSchemas";
 
 export default function Footer() {
+  const [subscribed, setSubscribed] = useState(false);
+
+  const formik = useFormik({
+    initialValues: {
+      email: "",
+    },
+    validationSchema: newsletterValidationSchema,
+    onSubmit: (_values, { resetForm, setSubmitting }) => {
+      setSubscribed(true);
+      resetForm();
+      setSubmitting(false);
+    },
+  });
   return (
     <footer className=" bg-amber-900 text-white">
 
@@ -105,25 +120,54 @@ export default function Footer() {
             Get updates on new arrivals and offers!
           </p>
 
-          <div className="flex w-full">
+          <form onSubmit={formik.handleSubmit} noValidate>
+            <div className="flex w-full">
 
-            <input
-              type="email"
-              placeholder="Enter your email"
-              className="w-full min-w-0 px-3 py-2
-                         rounded-l-lg text-black text-sm
-                         outline-none bg-amber-50"
-            />
+              <input
+                type="email"
+                name="email"
+                value={formik.values.email}
+                onChange={(e) => {
+                  formik.handleChange(e);
+                  if (subscribed) setSubscribed(false);
+                }}
+                onBlur={formik.handleBlur}
+                placeholder="Enter your email"
+                aria-label="Newsletter email address"
+                className={`w-full min-w-0 px-3 py-2
+                           rounded-l-lg text-black text-sm
+                           outline-none bg-amber-50 ${
+                             formik.touched.email && formik.errors.email
+                               ? "ring-2 ring-red-400"
+                               : ""
+                           }`}
+              />
 
-            <button
-              className="bg-[#4b2b1a] px-3 py-2
-                         rounded-r-lg text-sm
-                         whitespace-nowrap hover:bg-[#3b2115]"
-            >
-              Subscribe
-            </button>
+              <button
+                type="submit"
+                disabled={formik.isSubmitting}
+                className="bg-[#4b2b1a] px-3 py-2
+                           rounded-r-lg text-sm
+                           whitespace-nowrap hover:bg-[#3b2115]
+                           disabled:opacity-70 disabled:cursor-not-allowed"
+              >
+                {formik.isSubmitting ? "..." : "Subscribe"}
+              </button>
 
-          </div>
+            </div>
+
+            {formik.touched.email && formik.errors.email && (
+              <p className="text-amber-200 text-xs mt-1.5" role="alert">
+                {formik.errors.email}
+              </p>
+            )}
+
+            {subscribed && (
+              <p className="text-green-200 text-xs mt-1.5">
+                Thank you for subscribing!
+              </p>
+            )}
+          </form>
         </div>
 
       </div>

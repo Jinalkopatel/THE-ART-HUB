@@ -1,12 +1,17 @@
 
 import React, { useState, useRef } from "react";
 import { Link } from "react-router-dom";
+import { Formik } from "formik";
 import {
   UserRound, ShoppingCart, Heart, ShoppingBag,
   LogOut, Edit, MapPin, Mail, Phone, Map,
   X, Save, Camera, Plus, Trash2, Home,
-  Briefcase, CheckCircle, Palette
+  Briefcase, CheckCircle
 } from "lucide-react";
+import {
+  profileValidationSchema,
+  addressValidationSchema,
+} from "../validation/validationSchemas";
 
 export default function Profile() {
 
@@ -23,7 +28,6 @@ export default function Profile() {
 
   // PROFILE STATES
   const [isEditing, setIsEditing] = useState(false);
-  const [formData, setFormData] = useState(user);
   const [photoError, setPhotoError] = useState("");
 
   const fileInputRef = useRef(null);
@@ -44,30 +48,30 @@ export default function Profile() {
     type: "Home"
   };
 
-  const [addressForm, setAddressForm] = useState(emptyAddress);
+  const [editingAddress, setEditingAddress] = useState(emptyAddress);
   const [isAddressOpen, setIsAddressOpen] = useState(false);
   const [editAddressId, setEditAddressId] = useState(null);
 
   // SAVE PROFILE
-  const handleSaveProfile = (e) => {
-    e.preventDefault();
+  const handleSaveProfile = (values, { setSubmitting }) => {
+    const updatedUser = {
+      ...user,
+      name: values.name.trim(),
+      email: values.email.trim(),
+      phone: values.phone.trim(),
+      city: values.city.trim(),
+    };
 
     try {
-      localStorage.setItem("artHubUser", JSON.stringify(formData));
-      setUser(formData);
+      localStorage.setItem("artHubUser", JSON.stringify(updatedUser));
+      setUser(updatedUser);
       setIsEditing(false);
       setPhotoError("");
     } catch {
       setPhotoError("Unable to save. Please choose a smaller photo.");
+    } finally {
+      setSubmitting(false);
     }
-  };
-
-  // PROFILE INPUT CHANGE
-  const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value
-    });
   };
 
   // UPLOAD PROFILE PHOTO
@@ -89,11 +93,6 @@ export default function Profile() {
     const reader = new FileReader();
 
     reader.onload = () => {
-      setFormData(prev => ({
-        ...prev,
-        photo: reader.result
-      }));
-
       setUser(prev => {
         const updated = {
           ...prev,
@@ -122,7 +121,6 @@ export default function Profile() {
     try {
       localStorage.setItem("artHubUser", JSON.stringify(updated));
       setUser(updated);
-      setFormData(updated);
       setPhotoError("");
     } catch {
       setPhotoError("Unable to update photo.");
@@ -144,49 +142,62 @@ export default function Profile() {
 
   // OPEN ADD ADDRESS FORM
   const openAddAddress = () => {
-    setAddressForm(emptyAddress);
+    setEditingAddress(emptyAddress);
     setEditAddressId(null);
     setIsAddressOpen(true);
   };
 
   // OPEN EDIT ADDRESS FORM
   const openEditAddress = (address) => {
-    setAddressForm(address);
+    setEditingAddress({
+      name: address.name || "",
+      phone: address.phone || "",
+      house: address.house || "",
+      street: address.street || "",
+      city: address.city || "",
+      state: address.state || "",
+      pincode: address.pincode || "",
+      type: address.type || "Home",
+    });
     setEditAddressId(address.id);
     setIsAddressOpen(true);
   };
 
-  // ADDRESS INPUT CHANGE
-  const handleAddressChange = (e) => {
-    setAddressForm({
-      ...addressForm,
-      [e.target.name]: e.target.value
-    });
-  };
-
   // SAVE ADDRESS
-  const handleAddressSave = (e) => {
-    e.preventDefault();
+  const handleAddressSave = (values, { setSubmitting, resetForm }) => {
+    const cleanedAddress = {
+      name: values.name.trim(),
+      phone: values.phone.trim(),
+      house: values.house.trim(),
+      street: values.street.trim(),
+      city: values.city.trim(),
+      state: values.state.trim(),
+      pincode: values.pincode.trim(),
+      type: values.type,
+    };
 
     let updated;
 
     if (editAddressId) {
       updated = addresses.map(item =>
         item.id === editAddressId
-          ? { ...addressForm, id: editAddressId }
+          ? { ...cleanedAddress, id: editAddressId }
           : item
       );
     } else {
       updated = [
         ...addresses,
-        { ...addressForm, id: Date.now() }
+        { ...cleanedAddress, id: Date.now() }
       ];
     }
 
     if (saveAddresses(updated)) {
       setIsAddressOpen(false);
-      setAddressForm(emptyAddress);
+      setEditingAddress(emptyAddress);
+      resetForm();
     }
+
+    setSubmitting(false);
   };
 
   // DELETE ADDRESS
@@ -283,7 +294,7 @@ export default function Profile() {
 
             <button
               onClick={() => {
-                setFormData(user);
+                setPhotoError("");
                 setIsEditing(true);
               }}
               className="mt-5 bg-[#a65320] text-white px-7 py-2.5 rounded-full hover:bg-[#783d1e] transition flex items-center gap-2 mx-auto"
@@ -394,7 +405,7 @@ export default function Profile() {
 
               <button
                 onClick={() => {
-                  setFormData(user);
+                  setPhotoError("");
                   setIsEditing(true);
                 }}
                 className="flex items-center gap-2 text-[#a65320] font-semibold hover:underline"
@@ -591,56 +602,91 @@ export default function Profile() {
               </button>
             </div>
 
-            <form onSubmit={handleSaveProfile} className="space-y-5">
+            <Formik
+              enableReinitialize
+              initialValues={{
+                name: user.name || "",
+                email: user.email || "",
+                phone: user.phone || "",
+                city: user.city || "",
+              }}
+              validationSchema={profileValidationSchema}
+              onSubmit={handleSaveProfile}
+            >
+              {({
+                values,
+                errors,
+                touched,
+                handleChange,
+                handleBlur,
+                handleSubmit,
+                isSubmitting,
+              }) => (
+                <form onSubmit={handleSubmit} noValidate className="space-y-5">
 
-              {[
-                { label: "Full Name", name: "name", type: "text" },
-                { label: "Email Address", name: "email", type: "email" },
-                { label: "Phone Number", name: "phone", type: "tel" },
-                { label: "City", name: "city", type: "text" }
-              ].map(field => (
+                  {[
+                    { label: "Full Name", name: "name", type: "text", placeholder: "Enter your full name" },
+                    { label: "Email Address", name: "email", type: "email", placeholder: "Enter your email" },
+                    { label: "Phone Number", name: "phone", type: "tel", placeholder: "10 digit mobile number", maxLength: 10 },
+                    { label: "City", name: "city", type: "text", placeholder: "Enter your city" }
+                  ].map(field => (
 
-                <div key={field.name}>
-                  <label className="block text-sm font-semibold text-[#60371f] mb-2">
-                    {field.label}
-                  </label>
+                    <div key={field.name}>
+                      <label className="block text-sm font-semibold text-[#60371f] mb-2">
+                        {field.label}
+                      </label>
 
-                  <input
-                    type={field.type}
-                    name={field.name}
-                    value={formData[field.name]}
-                    onChange={handleChange}
-                    required
-                    className="w-full border border-[#e5d6c8] rounded-xl px-4 py-3 outline-none focus:border-[#a65320] focus:ring-2 focus:ring-[#a65320]/10"
-                  />
-                </div>
+                      <input
+                        type={field.type}
+                        name={field.name}
+                        value={values[field.name]}
+                        onChange={handleChange}
+                        onBlur={handleBlur}
+                        maxLength={field.maxLength}
+                        placeholder={field.placeholder}
+                        className={`w-full border rounded-xl px-4 py-3 outline-none focus:border-[#a65320] focus:ring-2 focus:ring-[#a65320]/10 ${
+                          touched[field.name] && errors[field.name]
+                            ? "border-red-500"
+                            : "border-[#e5d6c8]"
+                        }`}
+                      />
 
-              ))}
+                      {touched[field.name] && errors[field.name] && (
+                        <p className="text-red-500 text-xs mt-1.5" role="alert">
+                          {errors[field.name]}
+                        </p>
+                      )}
+                    </div>
 
-              {photoError && (
-                <p className="text-red-500 text-sm">{photoError}</p>
+                  ))}
+
+                  {photoError && (
+                    <p className="text-red-500 text-sm">{photoError}</p>
+                  )}
+
+                  <div className="flex gap-3 pt-3">
+
+                    <button
+                      type="button"
+                      onClick={() => setIsEditing(false)}
+                      className="flex-1 border border-[#e5d6c8] py-3 rounded-xl hover:bg-[#faf3ec]"
+                    >
+                      Cancel
+                    </button>
+
+                    <button
+                      type="submit"
+                      disabled={isSubmitting}
+                      className="flex-1 bg-[#a65320] text-white py-3 rounded-xl hover:bg-[#783d1e] flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
+                    >
+                      <Save size={17} /> {isSubmitting ? "Saving..." : "Save Changes"}
+                    </button>
+
+                  </div>
+
+                </form>
               )}
-
-              <div className="flex gap-3 pt-3">
-
-                <button
-                  type="button"
-                  onClick={() => setIsEditing(false)}
-                  className="flex-1 border border-[#e5d6c8] py-3 rounded-xl hover:bg-[#faf3ec]"
-                >
-                  Cancel
-                </button>
-
-                <button
-                  type="submit"
-                  className="flex-1 bg-[#a65320] text-white py-3 rounded-xl hover:bg-[#783d1e] flex items-center justify-center gap-2"
-                >
-                  <Save size={17} /> Save Changes
-                </button>
-
-              </div>
-
-            </form>
+            </Formik>
           </div>
         </div>
       )}
@@ -673,180 +719,281 @@ export default function Profile() {
 
             </div>
 
-            <form onSubmit={handleAddressSave} className="space-y-5">
+            <Formik
+              enableReinitialize
+              initialValues={editingAddress}
+              validationSchema={addressValidationSchema}
+              onSubmit={handleAddressSave}
+            >
+              {({
+                values,
+                errors,
+                touched,
+                handleChange,
+                handleBlur,
+                handleSubmit,
+                isSubmitting,
+              }) => (
+                <form onSubmit={handleSubmit} noValidate className="space-y-5">
 
-              {/* NAME AND PHONE */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                  {/* NAME AND PHONE */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
 
-                <div>
-                  <label className="block text-sm font-semibold text-[#60371f] mb-2">
-                    Full Name *
-                  </label>
+                    <div>
+                      <label className="block text-sm font-semibold text-[#60371f] mb-2">
+                        Full Name *
+                      </label>
 
-                  <input
-                    type="text"
-                    name="name"
-                    value={addressForm.name}
-                    onChange={handleAddressChange}
-                    required
-                    placeholder="Enter full name"
-                    className="w-full border border-[#e5d6c8] rounded-xl px-4 py-3 outline-none focus:border-[#a65320]"
-                  />
-                </div>
+                      <input
+                        type="text"
+                        name="name"
+                        value={values.name}
+                        onChange={handleChange}
+                        onBlur={handleBlur}
+                        placeholder="Enter full name"
+                        className={`w-full border rounded-xl px-4 py-3 outline-none focus:border-[#a65320] ${
+                          touched.name && errors.name
+                            ? "border-red-500"
+                            : "border-[#e5d6c8]"
+                        }`}
+                      />
 
-                <div>
-                  <label className="block text-sm font-semibold text-[#60371f] mb-2">
-                    Phone Number *
-                  </label>
+                      {touched.name && errors.name && (
+                        <p className="text-red-500 text-xs mt-1.5" role="alert">
+                          {errors.name}
+                        </p>
+                      )}
+                    </div>
 
-                  <input
-                    type="tel"
-                    name="phone"
-                    value={addressForm.phone}
-                    onChange={handleAddressChange}
-                    required
-                    pattern="[0-9]{10}"
-                    title="Enter a valid 10 digit phone number"
-                    placeholder="10 digit number"
-                    className="w-full border border-[#e5d6c8] rounded-xl px-4 py-3 outline-none focus:border-[#a65320]"
-                  />
-                </div>
+                    <div>
+                      <label className="block text-sm font-semibold text-[#60371f] mb-2">
+                        Phone Number *
+                      </label>
 
-              </div>
+                      <input
+                        type="tel"
+                        name="phone"
+                        value={values.phone}
+                        onChange={handleChange}
+                        onBlur={handleBlur}
+                        maxLength={10}
+                        placeholder="10 digit number"
+                        className={`w-full border rounded-xl px-4 py-3 outline-none focus:border-[#a65320] ${
+                          touched.phone && errors.phone
+                            ? "border-red-500"
+                            : "border-[#e5d6c8]"
+                        }`}
+                      />
 
-              {/* HOUSE */}
-              <div>
-                <label className="block text-sm font-semibold text-[#60371f] mb-2">
-                  House / Flat / Building *
-                </label>
+                      {touched.phone && errors.phone && (
+                        <p className="text-red-500 text-xs mt-1.5" role="alert">
+                          {errors.phone}
+                        </p>
+                      )}
+                    </div>
 
-                <input
-                  type="text"
-                  name="house"
-                  value={addressForm.house}
-                  onChange={handleAddressChange}
-                  required
-                  placeholder="House number, building name"
-                  className="w-full border border-[#e5d6c8] rounded-xl px-4 py-3 outline-none focus:border-[#a65320]"
-                />
-              </div>
+                  </div>
 
-              {/* STREET */}
-              <div>
-                <label className="block text-sm font-semibold text-[#60371f] mb-2">
-                  Street / Area *
-                </label>
+                  {/* HOUSE */}
+                  <div>
+                    <label className="block text-sm font-semibold text-[#60371f] mb-2">
+                      House / Flat / Building *
+                    </label>
 
-                <input
-                  type="text"
-                  name="street"
-                  value={addressForm.street}
-                  onChange={handleAddressChange}
-                  required
-                  placeholder="Enter street or area"
-                  className="w-full border border-[#e5d6c8] rounded-xl px-4 py-3 outline-none focus:border-[#a65320]"
-                />
-              </div>
+                    <input
+                      type="text"
+                      name="house"
+                      value={values.house}
+                      onChange={handleChange}
+                      onBlur={handleBlur}
+                      placeholder="House number, building name"
+                      className={`w-full border rounded-xl px-4 py-3 outline-none focus:border-[#a65320] ${
+                        touched.house && errors.house
+                          ? "border-red-500"
+                          : "border-[#e5d6c8]"
+                      }`}
+                    />
 
-              {/* CITY STATE */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                    {touched.house && errors.house && (
+                      <p className="text-red-500 text-xs mt-1.5" role="alert">
+                        {errors.house}
+                      </p>
+                    )}
+                  </div>
 
-                <div>
-                  <label className="block text-sm font-semibold text-[#60371f] mb-2">
-                    City *
-                  </label>
+                  {/* STREET */}
+                  <div>
+                    <label className="block text-sm font-semibold text-[#60371f] mb-2">
+                      Street / Area *
+                    </label>
 
-                  <input
-                    type="text"
-                    name="city"
-                    value={addressForm.city}
-                    onChange={handleAddressChange}
-                    required
-                    placeholder="Enter city"
-                    className="w-full border border-[#e5d6c8] rounded-xl px-4 py-3 outline-none focus:border-[#a65320]"
-                  />
-                </div>
+                    <input
+                      type="text"
+                      name="street"
+                      value={values.street}
+                      onChange={handleChange}
+                      onBlur={handleBlur}
+                      placeholder="Enter street or area"
+                      className={`w-full border rounded-xl px-4 py-3 outline-none focus:border-[#a65320] ${
+                        touched.street && errors.street
+                          ? "border-red-500"
+                          : "border-[#e5d6c8]"
+                      }`}
+                    />
 
-                <div>
-                  <label className="block text-sm font-semibold text-[#60371f] mb-2">
-                    State *
-                  </label>
+                    {touched.street && errors.street && (
+                      <p className="text-red-500 text-xs mt-1.5" role="alert">
+                        {errors.street}
+                      </p>
+                    )}
+                  </div>
 
-                  <input
-                    type="text"
-                    name="state"
-                    value={addressForm.state}
-                    onChange={handleAddressChange}
-                    required
-                    placeholder="Enter state"
-                    className="w-full border border-[#e5d6c8] rounded-xl px-4 py-3 outline-none focus:border-[#a65320]"
-                  />
-                </div>
+                  {/* CITY STATE */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
 
-              </div>
+                    <div>
+                      <label className="block text-sm font-semibold text-[#60371f] mb-2">
+                        City *
+                      </label>
 
-              {/* PINCODE AND TYPE */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                      <input
+                        type="text"
+                        name="city"
+                        value={values.city}
+                        onChange={handleChange}
+                        onBlur={handleBlur}
+                        placeholder="Enter city"
+                        className={`w-full border rounded-xl px-4 py-3 outline-none focus:border-[#a65320] ${
+                          touched.city && errors.city
+                            ? "border-red-500"
+                            : "border-[#e5d6c8]"
+                        }`}
+                      />
 
-                <div>
-                  <label className="block text-sm font-semibold text-[#60371f] mb-2">
-                    Pincode *
-                  </label>
+                      {touched.city && errors.city && (
+                        <p className="text-red-500 text-xs mt-1.5" role="alert">
+                          {errors.city}
+                        </p>
+                      )}
+                    </div>
 
-                  <input
-                    type="text"
-                    name="pincode"
-                    value={addressForm.pincode}
-                    onChange={handleAddressChange}
-                    required
-                    pattern="[0-9]{6}"
-                    title="Enter a valid 6 digit pincode"
-                    placeholder="6 digit pincode"
-                    className="w-full border border-[#e5d6c8] rounded-xl px-4 py-3 outline-none focus:border-[#a65320]"
-                  />
-                </div>
+                    <div>
+                      <label className="block text-sm font-semibold text-[#60371f] mb-2">
+                        State *
+                      </label>
 
-                <div>
-                  <label className="block text-sm font-semibold text-[#60371f] mb-2">
-                    Address Type *
-                  </label>
+                      <input
+                        type="text"
+                        name="state"
+                        value={values.state}
+                        onChange={handleChange}
+                        onBlur={handleBlur}
+                        placeholder="Enter state"
+                        className={`w-full border rounded-xl px-4 py-3 outline-none focus:border-[#a65320] ${
+                          touched.state && errors.state
+                            ? "border-red-500"
+                            : "border-[#e5d6c8]"
+                        }`}
+                      />
 
-                  <select
-                    name="type"
-                    value={addressForm.type}
-                    onChange={handleAddressChange}
-                    className="w-full border border-[#e5d6c8] rounded-xl px-4 py-3 outline-none focus:border-[#a65320] bg-white"
-                  >
-                    <option value="Home">Home</option>
-                    <option value="Work">Work</option>
-                    <option value="Other">Other</option>
-                  </select>
-                </div>
+                      {touched.state && errors.state && (
+                        <p className="text-red-500 text-xs mt-1.5" role="alert">
+                          {errors.state}
+                        </p>
+                      )}
+                    </div>
 
-              </div>
+                  </div>
 
-              {/* BUTTONS */}
-              <div className="flex gap-3 pt-4">
+                  {/* PINCODE AND TYPE */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
 
-                <button
-                  type="button"
-                  onClick={() => setIsAddressOpen(false)}
-                  className="flex-1 border border-[#e5d6c8] py-3 rounded-xl hover:bg-[#faf3ec] transition"
-                >
-                  Cancel
-                </button>
+                    <div>
+                      <label className="block text-sm font-semibold text-[#60371f] mb-2">
+                        Pincode *
+                      </label>
 
-                <button
-                  type="submit"
-                  className="flex-1 bg-[#a65320] text-white py-3 rounded-xl hover:bg-[#783d1e] transition flex justify-center items-center gap-2"
-                >
-                  <Save size={17} />
-                  {editAddressId ? "Update Address" : "Save Address"}
-                </button>
+                      <input
+                        type="text"
+                        name="pincode"
+                        value={values.pincode}
+                        onChange={handleChange}
+                        onBlur={handleBlur}
+                        maxLength={6}
+                        placeholder="6 digit pincode"
+                        className={`w-full border rounded-xl px-4 py-3 outline-none focus:border-[#a65320] ${
+                          touched.pincode && errors.pincode
+                            ? "border-red-500"
+                            : "border-[#e5d6c8]"
+                        }`}
+                      />
 
-              </div>
+                      {touched.pincode && errors.pincode && (
+                        <p className="text-red-500 text-xs mt-1.5" role="alert">
+                          {errors.pincode}
+                        </p>
+                      )}
+                    </div>
 
-            </form>
+                    <div>
+                      <label className="block text-sm font-semibold text-[#60371f] mb-2">
+                        Address Type *
+                      </label>
+
+                      <select
+                        name="type"
+                        value={values.type}
+                        onChange={handleChange}
+                        onBlur={handleBlur}
+                        className={`w-full border rounded-xl px-4 py-3 outline-none focus:border-[#a65320] bg-white ${
+                          touched.type && errors.type
+                            ? "border-red-500"
+                            : "border-[#e5d6c8]"
+                        }`}
+                      >
+                        <option value="Home">Home</option>
+                        <option value="Work">Work</option>
+                        <option value="Other">Other</option>
+                      </select>
+
+                      {touched.type && errors.type && (
+                        <p className="text-red-500 text-xs mt-1.5" role="alert">
+                          {errors.type}
+                        </p>
+                      )}
+                    </div>
+
+                  </div>
+
+                  {/* BUTTONS */}
+                  <div className="flex gap-3 pt-4">
+
+                    <button
+                      type="button"
+                      onClick={() => setIsAddressOpen(false)}
+                      className="flex-1 border border-[#e5d6c8] py-3 rounded-xl hover:bg-[#faf3ec] transition"
+                    >
+                      Cancel
+                    </button>
+
+                    <button
+                      type="submit"
+                      disabled={isSubmitting}
+                      className="flex-1 bg-[#a65320] text-white py-3 rounded-xl hover:bg-[#783d1e] transition flex justify-center items-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
+                    >
+                      <Save size={17} />
+                      {isSubmitting
+                        ? "Saving..."
+                        : editAddressId
+                        ? "Update Address"
+                        : "Save Address"}
+                    </button>
+
+                  </div>
+
+                </form>
+              )}
+            </Formik>
 
           </div>
         </div>

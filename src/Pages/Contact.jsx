@@ -1,37 +1,25 @@
 
 import React, { useState } from "react";
+import { useFormik } from "formik";
+import { contactValidationSchema } from "../validation/validationSchemas";
 
 function Contact() {
-  const [formData, setFormData] = useState({
-    name: "",
-    email: "",
-    subject: "",
-    message: "",
-  });
-
   const [submitted, setSubmitted] = useState(false);
 
-  // Handle Input Changes
-  const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value,
-    });
-  };
-
-  // Handle Form Submit
-  const handleSubmit = (e) => {
-    e.preventDefault();
-
-    setSubmitted(true);
-
-    setFormData({
+  const formik = useFormik({
+    initialValues: {
       name: "",
       email: "",
       subject: "",
       message: "",
-    });
-  };
+    },
+    validationSchema: contactValidationSchema,
+    onSubmit: (_values, { resetForm, setSubmitting }) => {
+      setSubmitted(true);
+      resetForm();
+      setSubmitting(false);
+    },
+  });
 
   return (
     <div className="min-h-screen bg-[#faf5ed] text-[#39251b]">
@@ -197,7 +185,7 @@ function Contact() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="mt-6 sm:mt-7 space-y-5">
+          <form onSubmit={formik.handleSubmit} noValidate className="mt-6 sm:mt-7 space-y-5">
 
             {/* NAME */}
             <div>
@@ -209,11 +197,24 @@ function Contact() {
                 type="text"
                 name="name"
                 placeholder="Enter your name"
-                value={formData.name}
-                onChange={handleChange}
-                required
-                className="w-full min-w-0 rounded-lg border border-gray-300 px-4 py-3 text-sm sm:text-base outline-none focus:border-[#a94e20]"
+                value={formik.values.name}
+                onChange={(e) => {
+                  formik.handleChange(e);
+                  if (submitted) setSubmitted(false);
+                }}
+                onBlur={formik.handleBlur}
+                className={`w-full min-w-0 rounded-lg border px-4 py-3 text-sm sm:text-base outline-none focus:border-[#a94e20] ${
+                  formik.touched.name && formik.errors.name
+                    ? "border-red-500"
+                    : "border-gray-300"
+                }`}
               />
+
+              {formik.touched.name && formik.errors.name && (
+                <p className="mt-1.5 text-xs text-red-600" role="alert">
+                  {formik.errors.name}
+                </p>
+              )}
             </div>
 
             {/* EMAIL */}
@@ -226,11 +227,24 @@ function Contact() {
                 type="email"
                 name="email"
                 placeholder="Enter your email"
-                value={formData.email}
-                onChange={handleChange}
-                required
-                className="w-full min-w-0 rounded-lg border border-gray-300 px-4 py-3 text-sm sm:text-base outline-none focus:border-[#a94e20]"
+                value={formik.values.email}
+                onChange={(e) => {
+                  formik.handleChange(e);
+                  if (submitted) setSubmitted(false);
+                }}
+                onBlur={formik.handleBlur}
+                className={`w-full min-w-0 rounded-lg border px-4 py-3 text-sm sm:text-base outline-none focus:border-[#a94e20] ${
+                  formik.touched.email && formik.errors.email
+                    ? "border-red-500"
+                    : "border-gray-300"
+                }`}
               />
+
+              {formik.touched.email && formik.errors.email && (
+                <p className="mt-1.5 text-xs text-red-600" role="alert">
+                  {formik.errors.email}
+                </p>
+              )}
             </div>
 
             {/* SUBJECT */}
@@ -243,11 +257,24 @@ function Contact() {
                 type="text"
                 name="subject"
                 placeholder="Enter subject"
-                value={formData.subject}
-                onChange={handleChange}
-                required
-                className="w-full min-w-0 rounded-lg border border-gray-300 px-4 py-3 text-sm sm:text-base outline-none focus:border-[#a94e20]"
+                value={formik.values.subject}
+                onChange={(e) => {
+                  formik.handleChange(e);
+                  if (submitted) setSubmitted(false);
+                }}
+                onBlur={formik.handleBlur}
+                className={`w-full min-w-0 rounded-lg border px-4 py-3 text-sm sm:text-base outline-none focus:border-[#a94e20] ${
+                  formik.touched.subject && formik.errors.subject
+                    ? "border-red-500"
+                    : "border-gray-300"
+                }`}
               />
+
+              {formik.touched.subject && formik.errors.subject && (
+                <p className="mt-1.5 text-xs text-red-600" role="alert">
+                  {formik.errors.subject}
+                </p>
+              )}
             </div>
 
             {/* MESSAGE */}
@@ -260,19 +287,33 @@ function Contact() {
                 name="message"
                 rows="5"
                 placeholder="Write your message here..."
-                value={formData.message}
-                onChange={handleChange}
-                required
-                className="w-full min-w-0 resize-none rounded-lg border border-gray-300 px-4 py-3 text-sm sm:text-base outline-none focus:border-[#a94e20]"
+                value={formik.values.message}
+                onChange={(e) => {
+                  formik.handleChange(e);
+                  if (submitted) setSubmitted(false);
+                }}
+                onBlur={formik.handleBlur}
+                className={`w-full min-w-0 resize-none rounded-lg border px-4 py-3 text-sm sm:text-base outline-none focus:border-[#a94e20] ${
+                  formik.touched.message && formik.errors.message
+                    ? "border-red-500"
+                    : "border-gray-300"
+                }`}
               />
+
+              {formik.touched.message && formik.errors.message && (
+                <p className="mt-1.5 text-xs text-red-600" role="alert">
+                  {formik.errors.message}
+                </p>
+              )}
             </div>
 
             {/* SUBMIT BUTTON */}
             <button
               type="submit"
-              className="w-full rounded-lg bg-[#a94e20] py-3 font-bold text-white transition hover:bg-[#873c1b]"
+              disabled={formik.isSubmitting}
+              className="w-full rounded-lg bg-[#a94e20] py-3 font-bold text-white transition hover:bg-[#873c1b] disabled:opacity-70 disabled:cursor-not-allowed"
             >
-              Send Message →
+              {formik.isSubmitting ? "Sending..." : "Send Message →"}
             </button>
 
           </form>
